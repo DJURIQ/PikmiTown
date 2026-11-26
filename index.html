@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Пикми Таун — PixyLand</title>
+<style>
+  :root {
+    --c1: #9333ea;
+    --c2: #090612;
+    --c1-rgb: 147, 51, 234;
+    --c2-rgb: 9, 6, 18;
+    --glass-bg: rgba(20, 14, 34, 0.56);
+    --glass-bg-elevated: rgba(28, 19, 46, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-highlight: rgba(255, 255, 255, 0.28);
+    --text-main: #f8f5ff;
+    --text-muted: rgba(248, 245, 255, 0.68);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    color: var(--text-main);
+    background-color: var(--c2);
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* Живой переливающийся фон всего сайта с запасом за края для мобильных экранов */
+  .live-bg {
+    position: fixed;
+    inset: -120px;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(var(--c1-rgb), 0.45), transparent 52%),
+      radial-gradient(circle at 85% 25%, rgba(var(--c1-rgb), 0.32), transparent 55%),
+      radial-gradient(circle at 50% 85%, rgba(var(--c1-rgb), 0.38), transparent 60%),
+      linear-gradient(145deg, var(--c2) 0%, rgba(var(--c1-rgb), 0.22) 50%, var(--c2) 100%);
+    transition: background 0.35s ease;
+  }
+
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(72px);
+    opacity: 0.62;
+    will-change: transform;
+  }
+
+  .blob-1 {
+    width: 68vmax;
+    height: 68vmax;
+    top: -18vmax;
+    left: -18vmax;
+    background: radial-gradient(circle, rgba(var(--c1-rgb), 0.85) 0%, rgba(var(--c1-rgb), 0) 72%);
+    animation: drift1 18s ease-in-out infinite alternate;
+  }
+
+  .blob-2 {
+    width: 62vmax;
+    height: 62vmax;
+    bottom: -20vmax;
+    right: -16vmax;
+    background: radial-gradient(circle, rgba(var(--c1-rgb), 0.72) 0%, rgba(var(--c2-rgb), 0.9) 75%);
+    animation: drift2 22s ease-in-out infinite alternate;
+  }
+
+  .blob-3 {
+    width: 54vmax;
+    height: 54vmax;
+    top: 32%;
+    left: 24%;
+    background: radial-gradient(circle, rgba(var(--c1-rgb), 0.52) 0%, rgba(var(--c2-rgb), 0.1) 70%);
+    animation: drift3 15s ease-in-out infinite alternate;
+  }
+
+  .blob-dark {
+    width: 66vmax;
+    height: 66vmax;
+    top: 8%;
+    right: -22vmax;
+    background: radial-gradient(circle, rgba(var(--c2-rgb), 0.96) 0%, rgba(var(--c2-rgb), 0) 74%);
+    animation: drift4 20s ease-in-out infinite alternate;
+  }
+
+  @keyframes drift1 {
+    0% { transform: translate(0%, 0%) scale(1); }
+    50% { transform: translate(16%, 12%) scale(1.12); }
+    100% { transform: translate(6%, 24%) scale(0.95); }
+  }
+
+  @keyframes drift2 {
+    0% { transform: translate(0%, 0%) scale(1.05); }
+    50% { transform: translate(-18%, -14%) scale(0.94); }
+    100% { transform: translate(-8%, -24%) scale(1.14); }
+  }
+
+  @keyframes drift3 {
+    0% { transform: translate(-6%, -6%) scale(0.92) rotate(0deg); }
+    50% { transform: translate(14%, 8%) scale(1.15) rotate(25deg); }
+    100% { transform: translate(-10%, 14%) scale(1) rotate(-15deg); }
+  }
+
+  @keyframes drift4 {
+    0% { transform: translate(0%, 0%) scale(1); }
+    100% { transform: translate(-20%, 18%) scale(1.15); }
+  }
+
+  /* Холст частиц: созвездия / сакура / снег */
+  #particles-canvas {
+    position: fixed;
+    inset: -120px;
+    width: calc(100% + 240px);
+    height: calc(100% + 240px);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Прокручиваемый контентный слой внутри вьюпорта для плавного скролла на мобильных */
+  .app-shell {
+    position: relative;
+    z-index: 2;
+    height: 100dvh;
+    width: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+
+  .app-inner {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 18px 18px 64px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Верхняя панель */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  /* Матовый округленный прямоугольник в розовом оттенке чуть темнее */
+  .town-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(168, 48, 108, 0.42), rgba(78, 18, 48, 0.62));
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    border: 1px solid rgba(255, 175, 214, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 220, 238, 0.32),
+      0 10px 26px rgba(24, 5, 16, 0.45);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+    color: #ffe8f3;
+    user-select: none;
+  }
+
+  .town-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ff8ec7;
+    box-shadow: 0 0 12px rgba(255, 142, 199, 0.9);
+  }
+
+  /* Кнопка меню "3 полоски" */
+  .burger-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 8px 24px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+  }
+
+  .burger-btn:hover {
+    transform: translateY(-2px) scale(1.04);
+    background: var(--glass-bg-elevated);
+  }
+
+  .burger-btn:active {
+    transform: translateY(2px) scale(0.96);
+  }
+
+  .burger-line {
+    width: 18px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--text-main);
+    transition: transform 0.25s ease, opacity 0.2s ease;
+  }
+
+  /* Заголовок */
+  .hero-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .hero-kicker {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgba(255, 196, 226, 0.86);
+    margin-bottom: 8px;
+  }
+
+  .hero-title {
+    font-size: clamp(30px, 6vw, 46px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Сетка матовых карточек-кнопок */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  @media (max-width: 640px) {
+    .cards-grid {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+  }
+
+  /* Тактильная анимация кнопок */
+  .glass-card {
+    position: relative;
+    text-align: left;
+    border: 1px solid var(--glass-border);
+    border-radius: 26px;
+    padding: 20px;
+    background: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.11) 0%,
+      rgba(22, 15, 38, 0.58) 45%,
+      rgba(12, 8, 22, 0.72) 100%
+    );
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 14px 32px rgba(0, 0, 0, 0.36);
+    color: var(--text-main);
+    cursor: pointer;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    transition:
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease,
+      background 0.24s ease;
+  }
+
+  .glass-card:hover {
+    transform: translateY(-5px) scale(1.022);
+    border-color: rgba(255, 255, 255, 0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 22px 44px rgba(0, 0, 0, 0.48),
+      0 0 28px rgba(var(--c1-rgb), 0.24);
+  }
+
+  .glass-card:active {
+    transform: translateY(3px) scale(0.985);
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.45),
+      0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+
+  .card-media {
+    width: 100%;
+    height: 112px;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(10, 7, 18, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .card-media svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .card-title {
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    margin-bottom: 4px;
+  }
+
+  .card-subtitle {
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: rgba(255, 206, 232, 0.9);
+  }
+
+  .card-pill {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  /* Оверлей и выдвижное меню справа */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(5, 3, 10, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .drawer-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .ios-drawer {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    width: min(350px, calc(100vw - 28px));
+    z-index: 40;
+    border-radius: 32px;
+    padding: 20px;
+    background: rgba(22, 16, 36, 0.76);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 24px 60px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    overflow-y: auto;
+    transform: translateX(calc(100% + 28px));
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ios-drawer.open {
+    transform: translateX(0);
+  }
+
+  .drawer-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .drawer-heading {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .circle-close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(14px);
+    color: var(--text-main);
+    font-size: 16px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+
+  .circle-close-btn:hover {
+    transform: scale(1.07);
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .circle-close-btn:active {
+    transform: scale(0.93);
+  }
+
+  .ios-section-label {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .ios-orbs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .orb-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .glass-orb-btn {
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    position: relative;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow:
+      inset 0 3px 8px rgba(255, 255, 255, 0.45),
+      inset 0 -6px 12px rgba(0, 0, 0, 0.45),
+      0 10px 22px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  }
+
+  .glass-orb-btn::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 13px;
+    width: 22px;
+    height: 11px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.45);
+    transform: rotate(-22deg);
+    pointer-events: none;
+  }
+
+  .glass-orb-btn:hover {
+    transform: translateY(-3px) scale(1.06);
+  }
+
+  .glass-orb-btn:active {
+    transform: translateY(2px) scale(0.95);
+  }
+
+  .orb-caption {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  /* Переключатель режима фона: Созвездия / Сакура / Снег */
+  .bg-mode-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .mode-circle-btn {
+    flex: 1 1 calc(50% - 6px);
+    min-height: 52px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(14px);
+    color: var(--text-main);
+    font-size: 13.5px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .mode-circle-btn:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .mode-circle-btn:active {
+    transform: translateY(2px) scale(0.97);
+  }
+
+  .mode-circle-btn.active {
+    background: linear-gradient(135deg, rgba(var(--c1-rgb), 0.55), rgba(255, 142, 199, 0.28));
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: 0 8px 20px rgba(var(--c1-rgb), 0.35);
+  }
+
+  .presets-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .preset-orb {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .preset-orb:hover {
+    transform: translateY(-2px) scale(1.08);
+    border-color: #fff;
+  }
+
+  .preset-orb:active {
+    transform: translateY(2px) scale(0.94);
+  }
+
+  /* Модальные окна */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(4, 2, 9, 0.65);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .color-picker-sheet {
+    width: min(360px, 100%);
+    border-radius: 32px;
+    padding: 22px;
+    background: rgba(26, 18, 44, 0.84);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      0 28px 64px rgba(0, 0, 0, 0.68);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.92) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .picker-title {
+    font-size: 18px;
+    font-weight: 750;
+  }
+
+  .picker-preview-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .picker-swatch-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.7);
+  }
+
+  .swatches-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    justify-items: center;
+    padding: 12px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .swatch-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+
+  .swatch-circle:hover {
+    transform: scale(1.1);
+  }
+
+  .swatch-circle.selected {
+    border-color: #ffffff;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.24), 0 8px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .sliders-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .slider-label-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  input[type="range"].ios-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    outline: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+
+  #hue-slider {
+    background: linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
+  }
+
+  #sat-slider {
+    background: linear-gradient(90deg, #6b6875 0%, var(--active-hue-color, #9333ea) 100%);
+  }
+
+  #val-slider {
+    background: linear-gradient(90deg, #07050c 0%, var(--active-sv-color, #9333ea) 100%);
+  }
+
+  input[type="range"].ios-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid rgba(0, 0, 0, 0.25);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+  }
+
+  .picker-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .ios-pill-btn {
+    padding: 12px 16px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+
+  .ios-pill-btn:active {
+    transform: scale(0.96);
+  }
+
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-main);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(var(--c1-rgb), 0.85), rgba(219, 39, 119, 0.85));
+    color: #ffffff;
+    box-shadow: 0 8px 22px rgba(var(--c1-rgb), 0.4);
+  }
+
+  /* Модальное окно разделов */
+  .section-modal {
+    width: min(680px, 100%);
+    max-height: 86vh;
+    border-radius: 30px;
+    padding: 22px;
+    background: rgba(22, 15, 38, 0.84);
+    backdrop-filter: blur(28px) saturate(175%);
+    -webkit-backdrop-filter: blur(28px) saturate(175%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 28px 64px rgba(0, 0, 0, 0.68);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+    animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .section-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .section-modal-title {
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  .section-modal-body {
+    overflow-y: auto;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Соцсети */
+  .social-link-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    text-decoration: none;
+    color: var(--text-main);
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .social-link-card:hover {
+    transform: translateY(-2px) scale(1.01);
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .social-link-card:active {
+    transform: translateY(2px) scale(0.99);
+  }
+
+  .social-name {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .social-desc {
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  .chip-action {
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    background: rgba(var(--c1-rgb), 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  /* Мероприятия города */
+  .event-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 22px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(var(--c1-rgb), 0.16));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+  }
+
+  .event-card:hover {
+    transform: translateY(-2px) scale(1.01);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  .event-badge-soon {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(var(--c1-rgb), 0.42);
+    border: 1px solid rgba(255, 194, 224, 0.35);
+    color: #ffe8f3;
+    white-space: nowrap;
+  }
+
+  /* Фермы города */
+  .farms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .farms-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .farm-card {
+    padding: 12px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .farm-photo-slot {
+    width: 100%;
+    height: 92px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(12, 8, 22, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .farm-photo-slot svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .farm-name {
+    font-size: 14.5px;
+    font-weight: 750;
+  }
+
+  .farm-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .farm-coords {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    color: #ffd6eb;
+    background: rgba(0, 0, 0, 0.34);
+    padding: 5px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .copy-mini-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Тост уведомления */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(24px);
+    z-index: 90;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: rgba(26, 18, 44, 0.9);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 650;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+  <!-- Живой переливающийся фон всего сайта -->
+  <div class="live-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="blob blob-dark"></div>
+  </div>
+
+  <!-- Частицы фона: Созвездия / Сакура / Снег -->
+  <canvas id="particles-canvas"></canvas>
+
+  <div class="app-shell">
+    <div class="app-inner">
+      <!-- Верхняя панель -->
+      <header class="topbar">
+        <div class="town-badge">
+          <span class="town-dot"></span>
+          <span>Пикми Таун</span>
+        </div>
+
+        <button class="burger-btn" id="open-menu-btn" type="button" aria-label="Открыть меню">
+          <span class="burger-line"></span>
+          <span class="burger-line"></span>
+          <span class="burger-line"></span>
+        </button>
+      </header>
+
+      <!-- Заголовок -->
+      <section class="hero-header">
+        <div class="hero-kicker">PixyLand • Городское пространство</div>
+        <h1 class="hero-title">Пикми Таун</h1>
+      </section>
+
+      <!-- Матовые карточки-кнопки -->
+      <main class="cards-grid">
+        <!-- 1. Пикми Таун / Наши соцсети -->
+        <button class="glass-card" type="button" data-open-modal="socials">
+          <div class="card-media">
+            <svg viewBox="0 0 320 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="320" height="120" fill="url(#g1)"/>
+              <circle cx="95" cy="60" r="32" fill="rgba(255,142,199,0.22)" stroke="rgba(255,214,235,0.45)" stroke-width="1.5"/>
+              <path d="M82 61L107 50L102 73L94 65L82 61Z" fill="#ffd6eb"/>
+              <circle cx="220" cy="60" r="32" fill="rgba(168,85,247,0.24)" stroke="rgba(216,180,254,0.45)" stroke-width="1.5"/>
+              <rect x="203" y="47" width="34" height="26" rx="10" fill="#e9d5ff"/>
+              <circle cx="214" cy="59" r="3.2" fill="#2e1065"/>
+              <circle cx="226" cy="59" r="3.2" fill="#2e1065"/>
+              <defs>
+                <linearGradient id="g1" x1="0" y1="0" x2="320" y2="120" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#6b21a8" stop-opacity="0.45"/>
+                  <stop offset="1" stop-color="#be185d" stop-opacity="0.35"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <div class="card-title">Пикми Таун</div>
+            <div class="card-subtitle">Наши соцсети</div>
+          </div>
+          <div class="card-footer">
+            <span>ТГК и Discord</span>
+            <span class="card-pill">2 ссылки</span>
+          </div>
+        </button>
+
+        <!-- 2. Мероприятия города -->
+        <button class="glass-card" type="button" data-open-modal="events">
+          <div class="card-media">
+            <svg viewBox="0 0 320 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="320" height="120" fill="url(#g2)"/>
+              <circle cx="160" cy="60" r="36" fill="rgba(255,142,199,0.18)" stroke="rgba(255,214,235,0.45)" stroke-width="1.5"/>
+              <path d="M160 35L167.2 49.6L183.3 51.9L171.6 63.3L174.4 79.4L160 71.8L145.6 79.4L148.4 63.3L136.7 51.9L152.8 49.6L160 35Z" fill="#ffd6eb"/>
+              <circle cx="106" cy="46" r="4" fill="#f9a8d4" fill-opacity="0.7"/>
+              <circle cx="214" cy="74" r="4.5" fill="#c084fc" fill-opacity="0.75"/>
+              <defs>
+                <linearGradient id="g2" x1="0" y1="0" x2="320" y2="120" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#581c87" stop-opacity="0.5"/>
+                  <stop offset="1" stop-color="#be185d" stop-opacity="0.38"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <div class="card-title">Мероприятия города</div>
+            <div class="card-subtitle">События и церемонии в Пикми Таун</div>
+          </div>
+          <div class="card-footer">
+            <span>Pikmi Awards</span>
+            <span class="card-pill">Скоро будет</span>
+          </div>
+        </button>
+
+        <!-- 3. Фермы города -->
+        <button class="glass-card" type="button" data-open-modal="farms">
+          <div class="card-media">
+            <svg viewBox="0 0 320 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="320" height="120" fill="url(#g4)"/>
+              <rect x="86" y="42" width="148" height="44" rx="12" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.22)"/>
+              <rect x="102" y="54" width="24" height="20" rx="4" fill="#f472b6"/>
+              <rect x="148" y="54" width="24" height="20" rx="4" fill="#a855f7"/>
+              <rect x="194" y="54" width="24" height="20" rx="4" fill="#ec4899"/>
+              <defs>
+                <linearGradient id="g4" x1="0" y1="0" x2="320" y2="120" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#3b0764" stop-opacity="0.55"/>
+                  <stop offset="1" stop-color="#9d174d" stop-opacity="0.38"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <div class="card-title">Фермы города</div>
+            <div class="card-subtitle">Фото ферм, измерения и точные координаты</div>
+          </div>
+          <div class="card-footer">
+            <span>Координаты и фото</span>
+            <span class="card-pill">10 ферм</span>
+          </div>
+        </button>
+      </main>
+    </div>
+  </div>
+
+  <!-- Затемнение для бокового меню -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+  <!-- Меню "3 полоски" в стиле iOS с круглыми стеклянными элементами -->
+  <aside class="ios-drawer" id="ios-drawer" aria-label="Настройки оформления">
+    <div class="drawer-top">
+      <div class="drawer-heading">Настройки стиля</div>
+      <button class="circle-close-btn" id="close-menu-btn" type="button" aria-label="Закрыть меню">✕</button>
+    </div>
+
+    <div>
+      <div class="ios-section-label">2 главных цвета перелива</div>
+      <div class="ios-orbs-row">
+        <div class="orb-item">
+          <button class="glass-orb-btn" id="orb-color-1" type="button" aria-label="Выбрать первый цвет"></button>
+          <span class="orb-caption" id="label-color-1">Цвет 1</span>
+        </div>
+        <div class="orb-item">
+          <button class="glass-orb-btn" id="orb-color-2" type="button" aria-label="Выбрать второй цвет"></button>
+          <span class="orb-caption" id="label-color-2">Цвет 2</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="ios-section-label">Эффект на фоне</div>
+      <div class="bg-mode-grid">
+        <button class="mode-circle-btn active" id="mode-constellations" type="button" data-bg-mode="constellations">
+          <span>✦</span>
+          <span>Созвездия</span>
+        </button>
+        <button class="mode-circle-btn" id="mode-sakura" type="button" data-bg-mode="sakura">
+          <span>❀</span>
+          <span>Сакура</span>
+        </button>
+        <button class="mode-circle-btn" id="mode-snow" type="button" data-bg-mode="snow">
+          <span>❄</span>
+          <span>Снег</span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="ios-section-label">Быстрые сочетания</div>
+      <div class="presets-row">
+        <button class="preset-orb" type="button" data-c1="#9333ea" data-c2="#090612" style="background: linear-gradient(135deg, #9333ea, #090612);" title="Фиолетовый + Чёрный"></button>
+        <button class="preset-orb" type="button" data-c1="#ec4899" data-c2="#140812" style="background: linear-gradient(135deg, #ec4899, #140812);" title="Розовый + Тёмно-рубиновый"></button>
+        <button class="preset-orb" type="button" data-c1="#a855f7" data-c2="#1f0928" style="background: linear-gradient(135deg, #a855f7, #1f0928);" title="Сиреневый + Сливовый"></button>
+        <button class="preset-orb" type="button" data-c1="#f472b6" data-c2="#0b0816" style="background: linear-gradient(135deg, #f472b6, #0b0816);" title="Сакура + Глубокая ночь"></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Оформленное iOS-окно выбора цвета -->
+  <div class="modal-backdrop" id="color-picker-backdrop">
+    <div class="color-picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+      <div class="picker-header">
+        <h2 class="picker-title" id="picker-title">Выберите цвет</h2>
+        <div class="picker-preview-pill">
+          <span class="picker-swatch-dot" id="picker-live-dot"></span>
+          <span id="picker-live-hex">#9333EA</span>
+        </div>
+      </div>
+
+      <div class="swatches-grid" id="swatches-grid"></div>
+
+      <div class="sliders-box">
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <span>Оттенок</span>
+            <span id="hue-val">271°</span>
+          </div>
+          <input class="ios-slider" id="hue-slider" type="range" min="0" max="360" value="271" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <span>Насыщенность</span>
+            <span id="sat-val">78%</span>
+          </div>
+          <input class="ios-slider" id="sat-slider" type="range" min="0" max="100" value="78" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label-line">
+            <span>Яркость</span>
+            <span id="val-val">92%</span>
+          </div>
+          <input class="ios-slider" id="val-slider" type="range" min="3" max="100" value="92" />
+        </div>
+      </div>
+
+      <div class="picker-actions">
+        <button class="ios-pill-btn btn-secondary" id="picker-cancel-btn" type="button">Отмена</button>
+        <button class="ios-pill-btn btn-primary" id="picker-apply-btn" type="button">Применить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно разделов -->
+  <div class="modal-backdrop" id="section-modal-backdrop">
+    <div class="section-modal" role="dialog" aria-modal="true">
+      <div class="section-modal-head">
+        <h2 class="section-modal-title" id="section-modal-title">Раздел</h2>
+        <button class="circle-close-btn" id="close-section-modal" type="button" aria-label="Закрыть окно">✕</button>
+      </div>
+      <div class="section-modal-body" id="section-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+
+      const state = {
+        color1: "#9333ea",
+        color2: "#090612",
+        bgMode: "constellations" // "constellations" | "sakura" | "snow"
+      };
+
+      function hexToRgb(hex) {
+        const clean = hex.replace("#", "");
+        const full = clean.length === 3
+          ? clean.split("").map((c) => c + c).join("")
+          : clean;
+        const num = parseInt(full, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function rgbToHex(r, g, b) {
+        const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+        return "#" + toHex(r) + toHex(g) + toHex(b);
+      }
+
+      function hsvToRgb(h, s, v) {
+        s /= 100;
+        v /= 100;
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r1 = 0, g1 = 0, b1 = 0;
+        if (h >= 0 && h < 60) { r1 = c; g1 = x; b1 = 0; }
+        else if (h >= 60 && h < 120) { r1 = x; g1 = c; b1 = 0; }
+        else if (h >= 120 && h < 180) { r1 = 0; g1 = c; b1 = x; }
+        else if (h >= 180 && h < 240) { r1 = 0; g1 = x; b1 = c; }
+        else if (h >= 240 && h < 300) { r1 = x; g1 = 0; b1 = c; }
+        else { r1 = c; g1 = 0; b1 = x; }
+        return {
+          r: (r1 + m) * 255,
+          g: (g1 + m) * 255,
+          b: (b1 + m) * 255
+        };
+      }
+
+      function rgbToHsv(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const d = max - min;
+        let h = 0;
+        if (d !== 0) {
+          if (max === r) h = ((g - b) / d) % 6;
+          else if (max === g) h = (b - r) / d + 2;
+          else h = (r - g) / d + 4;
+          h = Math.round(h * 60);
+          if (h < 0) h += 360;
+        }
+        const s = max === 0 ? 0 : Math.round((d / max) * 100);
+        const v = Math.round(max * 100);
+        return { h, s, v };
+      }
+
+      function applyThemeColors() {
+        const rgb1 = hexToRgb(state.color1);
+        const rgb2 = hexToRgb(state.color2);
+        root.style.setProperty("--c1", state.color1);
+        root.style.setProperty("--c2", state.color2);
+        root.style.setProperty("--c1-rgb", `${rgb1.r}, ${rgb1.g}, ${rgb1.b}`);
+        root.style.setProperty("--c2-rgb", `${rgb2.r}, ${rgb2.g}, ${rgb2.b}`);
+
+        const orb1 = document.getElementById("orb-color-1");
+        const orb2 = document.getElementById("orb-color-2");
+        orb1.style.background = `radial-gradient(circle at 35% 30%, rgba(${rgb1.r}, ${rgb1.g}, ${rgb1.b}, 0.95), rgba(${rgb1.r}, ${rgb1.g}, ${rgb1.b}, 0.55))`;
+        orb2.style.background = `radial-gradient(circle at 35% 30%, rgba(${rgb2.r}, ${rgb2.g}, ${rgb2.b}, 0.95), rgba(${rgb2.r}, ${rgb2.g}, ${rgb2.b}, 0.6))`;
+
+        document.getElementById("label-color-1").textContent = state.color1.toUpperCase();
+        document.getElementById("label-color-2").textContent = state.color2.toUpperCase();
+      }
+
+      applyThemeColors();
+
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+      }
+
+      // Меню "3 полоски"
+      const drawer = document.getElementById("ios-drawer");
+      const drawerBackdrop = document.getElementById("drawer-backdrop");
+      function openDrawer() {
+        drawer.classList.add("open");
+        drawerBackdrop.classList.add("open");
+      }
+      function closeDrawer() {
+        drawer.classList.remove("open");
+        drawerBackdrop.classList.remove("open");
+      }
+      document.getElementById("open-menu-btn").addEventListener("click", openDrawer);
+      document.getElementById("close-menu-btn").addEventListener("click", closeDrawer);
+      drawerBackdrop.addEventListener("click", closeDrawer);
+
+      // Переключатель режима фона: Созвездия / Сакура / Снег
+      const modeButtons = document.querySelectorAll("[data-bg-mode]");
+      modeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.bgMode = btn.getAttribute("data-bg-mode");
+          modeButtons.forEach((b) => b.classList.toggle("active", b === btn));
+          initParticles();
+          const labels = {
+            constellations: "Фон: Созвездия",
+            sakura: "Фон: Сакура",
+            snow: "Фон: Снег"
+          };
+          showToast(labels[state.bgMode] || "Фон обновлён");
+        });
+      });
+
+      // Быстрые пресеты цветов
+      document.querySelectorAll(".preset-orb").forEach((orb) => {
+        orb.addEventListener("click", () => {
+          state.color1 = orb.getAttribute("data-c1");
+          state.color2 = orb.getAttribute("data-c2");
+          applyThemeColors();
+          showToast("Цвета обновлены");
+        });
+      });
+
+      // iOS-пикер выбора цвета
+      const pickerBackdrop = document.getElementById("color-picker-backdrop");
+      const swatchesGrid = document.getElementById("swatches-grid");
+      const hueSlider = document.getElementById("hue-slider");
+      const satSlider = document.getElementById("sat-slider");
+      const valSlider = document.getElementById("val-slider");
+      const liveDot = document.getElementById("picker-live-dot");
+      const liveHex = document.getElementById("picker-live-hex");
+
+      const iOSColors = [
+        "#ff3b30", "#ff9500", "#ffcc00", "#34c759",
+        "#00c7be", "#32ade6", "#007aff", "#5856d6",
+        "#af52de", "#ff2d55", "#ff8ec7", "#090612"
+      ];
+
+      let activeColorSlot = 1;
+      let draftHex = state.color1;
+
+      function renderSwatches() {
+        swatchesGrid.innerHTML = "";
+        iOSColors.forEach((hex) => {
+          const el = document.createElement("button");
+          el.type = "button";
+          el.className = "swatch-circle" + (hex.toLowerCase() === draftHex.toLowerCase() ? " selected" : "");
+          el.style.background = hex;
+          el.setAttribute("aria-label", hex);
+          el.addEventListener("click", () => {
+            draftHex = hex;
+            const hsv = rgbToHsv(...Object.values(hexToRgb(hex)));
+            hueSlider.value = hsv.h;
+            satSlider.value = hsv.s;
+            valSlider.value = hsv.v;
+            updatePickerUI();
+          });
+          swatchesGrid.appendChild(el);
+        });
+      }
+
+      function updatePickerUI() {
+        const h = Number(hueSlider.value);
+        const s = Number(satSlider.value);
+        const v = Number(valSlider.value);
+
+        document.getElementById("hue-val").textContent = `${h}°`;
+        document.getElementById("sat-val").textContent = `${s}%`;
+        document.getElementById("val-val").textContent = `${v}%`;
+
+        const pureHueRgb = hsvToRgb(h, 100, 100);
+        const svRgb = hsvToRgb(h, s, 100);
+        const finalRgb = hsvToRgb(h, s, v);
+
+        root.style.setProperty("--active-hue-color", rgbToHex(pureHueRgb.r, pureHueRgb.g, pureHueRgb.b));
+        root.style.setProperty("--active-sv-color", rgbToHex(svRgb.r, svRgb.g, svRgb.b));
+
+        draftHex = rgbToHex(finalRgb.r, finalRgb.g, finalRgb.b);
+        liveDot.style.background = draftHex;
+        liveHex.textContent = draftHex.toUpperCase();
+
+        swatchesGrid.querySelectorAll(".swatch-circle").forEach((sw) => {
+          sw.classList.toggle("selected", sw.getAttribute("aria-label").toLowerCase() === draftHex.toLowerCase());
+        });
+      }
+
+      function openColorPicker(slot) {
+        activeColorSlot = slot;
+        draftHex = slot === 1 ? state.color1 : state.color2;
+        document.getElementById("picker-title").textContent = slot === 1 ? "Выберите Цвет 1" : "Выберите Цвет 2";
+        const hsv = rgbToHsv(...Object.values(hexToRgb(draftHex)));
+        hueSlider.value = hsv.h;
+        satSlider.value = hsv.s;
+        valSlider.value = hsv.v;
+        renderSwatches();
+        updatePickerUI();
+        pickerBackdrop.classList.add("open");
+      }
+
+      document.getElementById("orb-color-1").addEventListener("click", () => openColorPicker(1));
+      document.getElementById("orb-color-2").addEventListener("click", () => openColorPicker(2));
+      [hueSlider, satSlider, valSlider].forEach((sl) => sl.addEventListener("input", updatePickerUI));
+
+      document.getElementById("picker-cancel-btn").addEventListener("click", () => {
+        pickerBackdrop.classList.remove("open");
+      });
+
+      document.getElementById("picker-apply-btn").addEventListener("click", () => {
+        if (activeColorSlot === 1) state.color1 = draftHex;
+        else state.color2 = draftHex;
+        applyThemeColors();
+        pickerBackdrop.classList.remove("open");
+        showToast(`Цвет ${activeColorSlot} применён`);
+      });
+
+      pickerBackdrop.addEventListener("click", (e) => {
+        if (e.target === pickerBackdrop) pickerBackdrop.classList.remove("open");
+      });
+
+      // Данные 10 ферм города
+      const farms = [
+        { name: "Ферма железа", dim: "Верхний мир", coords: "X: 120, Y: 72, Z: -45", accent: "#e2e8f0" },
+        { name: "Ферма тростника", dim: "Верхний мир", coords: "X: 148, Y: 64, Z: -18", accent: "#4ade80" },
+        { name: "Ферма шерсти", dim: "Верхний мир", coords: "X: 96, Y: 70, Z: 12", accent: "#f472b6" },
+        { name: "Ферма опыта и мобов", dim: "Верхний мир", coords: "X: 185, Y: 63, Z: -88", accent: "#c084fc" },
+        { name: "Ферма мёда и пчёл", dim: "Верхний мир", coords: "X: 74, Y: 75, Z: -62", accent: "#facc15" },
+        { name: "Ферма тыкв и арбузов", dim: "Верхний мир", coords: "X: 162, Y: 65, Z: 34", accent: "#fb923c" },
+        { name: "Ферма бамбука", dim: "Верхний мир", coords: "X: 112, Y: 66, Z: 58", accent: "#86efac" },
+        { name: "Ферма золота", dim: "Незер", coords: "X: -24, Y: 112, Z: 40", accent: "#fde047" },
+        { name: "Ферма эндермэнов", dim: "Энд", coords: "X: 0, Y: 48, Z: 120", accent: "#d8b4fe" },
+        { name: "Ферма цветов и красителей", dim: "Верхний мир", coords: "X: 52, Y: 71, Z: -10", accent: "#ff8ec7" }
+      ];
+
+      // Модальное окно разделов
+      const sectionBackdrop = document.getElementById("section-modal-backdrop");
+      const sectionTitle = document.getElementById("section-modal-title");
+      const sectionBody = document.getElementById("section-modal-body");
+
+      function openSectionModal(key) {
+        if (key === "socials") {
+          sectionTitle.textContent = "Пикми Таун — Наши соцсети";
+          sectionBody.innerHTML = `
+            <a class="social-link-card" href="https://t.me/pikmi_t0wn" target="_blank" rel="noopener noreferrer">
+              <div>
+                <div class="social-name">Telegram-канал (ТГК)</div>
+                <div class="social-desc">Новости города, анонсы и скриншоты • @pikmi_t0wn</div>
+              </div>
+              <span class="chip-action">Открыть</span>
+            </a>
+            <a class="social-link-card" href="https://discord.gg/pickmetown" target="_blank" rel="noopener noreferrer">
+              <div>
+                <div class="social-name">Discord-сервер (ДС)</div>
+                <div class="social-desc">Голосовые комнаты, чат и события</div>
+              </div>
+              <span class="chip-action">Войти</span>
+            </a>
+          `;
+        } else if (key === "events") {
+          sectionTitle.textContent = "Мероприятия города";
+          sectionBody.innerHTML = `
+            <div class="event-card">
+              <div>
+                <div class="social-name">Pikmi Awards</div>
+                <div class="social-desc">Ежегодная серверная премия PixyLand, где участвуют игроки, строители и создатели контента из разных городов.</div>
+              </div>
+              <span class="event-badge-soon">Скоро будет</span>
+            </div>
+          `;
+        } else if (key === "farms") {
+          sectionTitle.textContent = "Фермы города (10)";
+          sectionBody.innerHTML = `
+            <div class="farms-grid">
+              ${farms.map((f, idx) => `
+                <div class="farm-card">
+                  <div class="farm-photo-slot">
+                    <svg viewBox="0 0 240 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <rect width="240" height="90" fill="rgba(255,255,255,0.03)"/>
+                      <rect x="92" y="20" width="56" height="40" rx="10" fill="${f.accent}" fill-opacity="0.22" stroke="${f.accent}" stroke-opacity="0.65"/>
+                      <circle cx="120" cy="40" r="10" fill="${f.accent}"/>
+                      <text x="120" y="76" text-anchor="middle" fill="rgba(255,255,255,0.65)" font-size="11" font-family="sans-serif">Фото фермы #${idx + 1}</text>
+                    </svg>
+                  </div>
+                  <div class="farm-name">${f.name}</div>
+                  <div class="farm-meta">
+                    <span>${f.dim}</span>
+                    <button class="copy-mini-btn copy-coord-btn" type="button" data-coords="${f.coords}">Коорд.</button>
+                  </div>
+                  <div class="farm-coords">${f.coords}</div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+          setTimeout(() => {
+            sectionBody.querySelectorAll(".copy-coord-btn").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const c = btn.getAttribute("data-coords");
+                navigator.clipboard?.writeText(c);
+                showToast("Координаты скопированы");
+              });
+            });
+          }, 0);
+        }
+
+        sectionBackdrop.classList.add("open");
+      }
+
+      document.querySelectorAll("[data-open-modal]").forEach((card) => {
+        card.addEventListener("click", () => openSectionModal(card.getAttribute("data-open-modal")));
+      });
+
+      document.getElementById("close-section-modal").addEventListener("click", () => {
+        sectionBackdrop.classList.remove("open");
+      });
+
+      sectionBackdrop.addEventListener("click", (e) => {
+        if (e.target === sectionBackdrop) sectionBackdrop.classList.remove("open");
+      });
+
+      // Холст частиц: Созвездия / Сакура / Снег
+      const canvas = document.getElementById("particles-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = 0, height = 0, lastW = 0;
+      let particles = [];
+      const pointer = { x: -9999, y: -9999, active: false };
+
+      function resizeCanvas(forceInit = false) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth + 240;
+        height = window.innerHeight + 240;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (forceInit || Math.abs(window.innerWidth - lastW) > 2) {
+          lastW = window.innerWidth;
+          initParticles();
+        }
+      }
+
+      function initParticles() {
+        particles = [];
+        if (state.bgMode === "constellations") {
+          const count = Math.min(72, Math.max(36, Math.floor((width * height) / 16000)));
+          for (let i = 0; i < count; i++) {
+            particles.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              vx: (Math.random() - 0.5) * 0.45,
+              vy: (Math.random() - 0.5) * 0.45,
+              r: 1.2 + Math.random() * 2.1,
+              twinkle: Math.random() * Math.PI * 2
+            });
+          }
+        } else if (state.bgMode === "sakura") {
+          const count = Math.min(48, Math.max(24, Math.floor(width / 26)));
+          for (let i = 0; i < count; i++) {
+            particles.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              vy: 0.65 + Math.random() * 1.1,
+              vx: -0.35 + Math.random() * 0.7,
+              size: 7 + Math.random() * 7,
+              angle: Math.random() * Math.PI * 2,
+              spin: (Math.random() - 0.5) * 0.03,
+              swayPhase: Math.random() * Math.PI * 2,
+              isFlower: i % 3 === 0
+            });
+          }
+        } else if (state.bgMode === "snow") {
+          const count = Math.min(64, Math.max(32, Math.floor(width / 22)));
+          for (let i = 0; i < count; i++) {
+            particles.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              vy: 0.55 + Math.random() * 1.15,
+              vx: -0.25 + Math.random() * 0.5,
+              size: 5 + Math.random() * 8,
+              angle: Math.random() * Math.PI * 2,
+              spin: (Math.random() - 0.5) * 0.018,
+              swayPhase: Math.random() * Math.PI * 2,
+              detailed: i % 2 === 0
+            });
+          }
+        }
+      }
+
+      function drawSakuraPetal(p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        if (p.isFlower) {
+          for (let i = 0; i < 5; i++) {
+            ctx.rotate((Math.PI * 2) / 5);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-p.size * 0.45, -p.size * 0.55, -p.size * 0.4, -p.size * 1.15, 0, -p.size * 1.25);
+            ctx.bezierCurveTo(p.size * 0.4, -p.size * 1.15, p.size * 0.45, -p.size * 0.55, 0, 0);
+            ctx.fillStyle = "rgba(255, 182, 219, 0.78)";
+            ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffe4f2";
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size * 0.6);
+          ctx.bezierCurveTo(p.size * 0.6, -p.size * 0.35, p.size * 0.5, p.size * 0.55, 0, p.size * 0.75);
+          ctx.bezierCurveTo(-p.size * 0.5, p.size * 0.55, -p.size * 0.6, -p.size * 0.35, 0, -p.size * 0.6);
+          ctx.fillStyle = "rgba(255, 168, 212, 0.72)";
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawSnowflake(p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        if (!p.detailed) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.36, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 250, 255, 0.82)";
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = "rgba(255, 250, 255, 0.86)";
+          ctx.lineWidth = Math.max(1.1, p.size * 0.14);
+          ctx.lineCap = "round";
+          const r = p.size;
+          for (let i = 0; i < 6; i++) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, -r);
+            ctx.moveTo(0, -r * 0.62);
+            ctx.lineTo(-r * 0.25, -r * 0.82);
+            ctx.moveTo(0, -r * 0.62);
+            ctx.lineTo(r * 0.25, -r * 0.82);
+            ctx.stroke();
+            ctx.rotate(Math.PI / 3);
+          }
+        }
+        ctx.restore();
+      }
+
+      function stepParticles() {
+        ctx.clearRect(0, 0, width, height);
+        const rgb1 = hexToRgb(state.color1);
+
+        if (state.bgMode === "constellations") {
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.twinkle += 0.03;
+
+            if (p.x < 0) p.x = width;
+            if (p.x > width) p.x = 0;
+            if (p.y < 0) p.y = height;
+            if (p.y > height) p.y = 0;
+
+            for (let j = i + 1; j < particles.length; j++) {
+              const q = particles[j];
+              const dx = p.x - q.x;
+              const dy = p.y - q.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 118) {
+                const alpha = (1 - dist / 118) * 0.28;
+                ctx.strokeStyle = `rgba(${rgb1.r}, ${rgb1.g}, ${rgb1.b}, ${alpha})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(q.x, q.y);
+                ctx.stroke();
+              }
+            }
+
+            if (pointer.active) {
+              const mdx = p.x - pointer.x - 120;
+              const mdy = p.y - pointer.y - 120;
+              const mdist = Math.hypot(mdx, mdy);
+              if (mdist < 145) {
+                ctx.strokeStyle = `rgba(255, 214, 235, ${(1 - mdist / 145) * 0.38})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(pointer.x + 120, pointer.y + 120);
+                ctx.stroke();
+              }
+            }
+
+            const glow = 0.55 + Math.sin(p.twinkle) * 0.35;
+            ctx.fillStyle = `rgba(255, 245, 252, ${glow})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (state.bgMode === "sakura") {
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.swayPhase += 0.025;
+            p.x += p.vx + Math.sin(p.swayPhase) * 0.55;
+            p.y += p.vy;
+            p.angle += p.spin;
+
+            if (p.y > height + 24) {
+              p.y = -24;
+              p.x = Math.random() * width;
+            }
+            if (p.x > width + 24) p.x = -24;
+            if (p.x < -24) p.x = width + 24;
+
+            drawSakuraPetal(p);
+          }
+        } else if (state.bgMode === "snow") {
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.swayPhase += 0.02;
+            p.x += p.vx + Math.sin(p.swayPhase) * 0.45;
+            p.y += p.vy;
+            p.angle += p.spin;
+
+            if (p.y > height + 24) {
+              p.y = -24;
+              p.x = Math.random() * width;
+            }
+            if (p.x > width + 24) p.x = -24;
+            if (p.x < -24) p.x = width + 24;
+
+            drawSnowflake(p);
+          }
+        }
+
+        requestAnimationFrame(stepParticles);
+      }
+
+      window.addEventListener("pointermove", (e) => {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+      });
+      window.addEventListener("pointerleave", () => {
+        pointer.active = false;
+      });
+      window.addEventListener("resize", () => resizeCanvas(false));
+
+      resizeCanvas(true);
+      stepParticles();
+    })();
+  </script>
+</body>
+</html>
